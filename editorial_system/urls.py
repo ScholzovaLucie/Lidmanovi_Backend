@@ -1,5 +1,6 @@
 from django.urls import path, include
 from rest_framework import routers
+from common.frontend_errors import frontend_error
 
 from editorial_system.page.views import PageViewSet
 from editorial_system.info_box.views import InfoBoxViewSet, PublicInfoBoxViewSet
@@ -15,6 +16,7 @@ router.register(r'photo-placements', PhotoPlacementViewSet, basename='photo-plac
 
 
 urlpatterns = [
+    path("frontend-errors/", frontend_error, name="frontend-error"),
     path("image/<slug:location>/<slug:size>/", placement_image, name="placement-image"),
     path("variant/<int:pk>/<slug:size>/", photo_variant, name="photo-variant"),
     path('', include(router.urls)),

@@ -72,6 +72,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
+    'common.error_logging.ErrorLogMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -81,6 +82,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 # CORS settings
+CORS_EXPOSE_HEADERS = ["X-Request-ID"]
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
@@ -234,20 +236,36 @@ GOOGLE_MAPS_PLACE_URL = os.environ.get("GOOGLE_MAPS_PLACE_URL", "")
 
 DATA_UPLOAD_MAX_NUMBER_FILES = 60
 
+LOG_DIR = Path(os.environ.get("LOG_DIR", BASE_DIR / "logs"))
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+ERROR_FILE = {
+    "class": "concurrent_log_handler.ConcurrentTimedRotatingFileHandler",
+    "when": "midnight",
+    "utc": True,
+    "maxBytes": 5 * 1024 * 1024,
+    "backupCount": 7,
+    "encoding": "utf-8",
+    "chmod": 0o600,
+    "formatter": "errors",
+}
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
+        "errors": {"()": "common.error_logging.ErrorFormatter"},
         "emails": {
             "format": "[{asctime}] {levelname} {name}: {message}",
             "style": "{",
         },
     },
     "handlers": {
+        "backend_file": {**ERROR_FILE, "filename": str(LOG_DIR / "backend.log")},
+        "frontend_file": {**ERROR_FILE, "filename": str(LOG_DIR / "frontend.log")},
         "email_file": {
             "level": "INFO",
             "class": "logging.handlers.RotatingFileHandler",
-            "filename": "logs/emails.log",
+            "filename": str(LOG_DIR / "emails.log"),
             "maxBytes": 1024 * 1024 * 5,  # 5 MB
             "backupCount": 3,
             "formatter": "emails",
@@ -259,6 +277,10 @@ LOGGING = {
         },
     },
     "loggers": {
+        "backend.errors": {"handlers": ["backend_file"], "level": "WARNING", "propagate": False},
+        "frontend.errors": {"handlers": ["frontend_file"], "level": "ERROR", "propagate": False},
+        **{name: {"handlers": ["backend_file"], "level": "ERROR"}
+           for name in ("editorial_system", "pension", "user", "common")},
         "emails": {
             # email_console ensures failures show up in stdout-based log viewers (e.g. Render),
             # since the app's filesystem is ephemeral there and email_file alone is invisible.
