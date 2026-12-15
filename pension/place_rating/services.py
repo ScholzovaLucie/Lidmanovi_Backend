@@ -15,6 +15,8 @@ def fetch_place_rating():
     unreachable or its markup changed - this backs a public, unauthenticated endpoint and a
     scraping failure shouldn't turn into a 500 for site visitors.
     """
+    if not settings.GOOGLE_MAPS_PLACE_URL:
+        return {"rating": None, "review_count": None}
     url = urllib.parse.quote(settings.GOOGLE_MAPS_PLACE_URL, safe=":/?=&@#%+")
     req = urllib.request.Request(
         url,

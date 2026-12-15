@@ -1,15 +1,9 @@
+from django.urls import reverse
 from rest_framework import serializers
 
 from common.i18n import extract_requested_language, resolve_translated_value
 from common.schema import I18NTranslationsField
 from editorial_system.photo.models import Photo, PhotoPlacement
-
-
-def build_image_variants(url):
-    # Photos are served from the server's own disk, so there is no transformation CDN to
-    # resize them on the fly. The keys stay in the response so clients keep working; they
-    # all point at the stored original until server-side resizing is added.
-    return {"thumbnail": url, "card": url, "full": url}
 
 
 class PhotoSerializer(serializers.ModelSerializer):
@@ -36,7 +30,16 @@ class PhotoSerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(relative_url)
 
     def get_variants(self, obj):
-        return build_image_variants(self.get_url(obj))
+        request = self.context.get("request")
+        url = self.get_url(obj)
+        variants = {"full": url}
+        for size in ("thumbnail", "card", "banner"):
+            if not url or obj.image.name.lower().endswith((".gif", ".svg")):
+                variants[size] = url
+                continue
+            path = reverse("photo-variant", args=[obj.pk, size])
+            variants[size] = request.build_absolute_uri(path) if request else path
+        return variants
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

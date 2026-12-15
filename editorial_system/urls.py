@@ -3,6 +3,7 @@ from rest_framework import routers
 
 from editorial_system.page.views import PageViewSet
 from editorial_system.info_box.views import InfoBoxViewSet, PublicInfoBoxViewSet
+from editorial_system.photo.images import photo_variant, placement_image
 from editorial_system.photo.views import PhotoViewSet, PhotoPlacementViewSet
 
 router = routers.DefaultRouter()
@@ -14,5 +15,7 @@ router.register(r'photo-placements', PhotoPlacementViewSet, basename='photo-plac
 
 
 urlpatterns = [
+    path("image/<slug:location>/<slug:size>/", placement_image, name="placement-image"),
+    path("variant/<int:pk>/<slug:size>/", photo_variant, name="photo-variant"),
     path('', include(router.urls)),
 ]

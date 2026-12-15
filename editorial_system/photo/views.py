@@ -6,6 +6,7 @@ from django.core.exceptions import TooManyFilesSent
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import decorators, mixins, status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
@@ -184,6 +185,11 @@ class PhotoViewSet(
                 required=False,
                 description="Filter placements by location (e.g. 'hero', 'gallery').",
             ),
+            OpenApiParameter(
+                name="locations",
+                type=OpenApiTypes.STR,
+                description="Comma-separated list of up to 16 exact placement names.",
+            ),
         ],
         responses=PhotoPlacementSerializer(many=True),
     ),
@@ -215,7 +221,13 @@ class PhotoPlacementViewSet(
         qs = super().get_queryset()
         location = self.request.query_params.get("location")
         if location:
-            qs = qs.filter(location__iexact=location)
+            return qs.filter(location__iexact=location)
+        locations = self.request.query_params.get("locations")
+        if locations:
+            names = locations.split(",")
+            if len(names) > 16:
+                raise ValidationError({"locations": "At most 16 locations are allowed."})
+            return qs.filter(location__in=names).order_by("location", "order", "pk")
         return qs
 
     def get_serializer_context(self):

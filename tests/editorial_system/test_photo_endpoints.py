@@ -35,7 +35,11 @@ def test_list_photos_returns_ids_urls_and_categories(public_client, settings, tm
     assert payload[0]["id"] == photo.id
     assert payload[0]["category"] == "wellness"
     assert payload[0]["url"].endswith(".jpg")
-    assert payload[0]["variants"]["card"] == payload[0]["url"]
+    assert payload[0]["variants"]["full"] == payload[0]["url"]
+    card = public_client.get(payload[0]["variants"]["card"])
+    assert card.status_code == 200
+    assert card["Content-Type"] == "image/webp"
+    assert Image.open(BytesIO(b"".join(card.streaming_content))).size == (1, 1)
 
 
 def test_by_ids_returns_only_requested_photos_in_same_order(public_client, settings, tmp_path):
